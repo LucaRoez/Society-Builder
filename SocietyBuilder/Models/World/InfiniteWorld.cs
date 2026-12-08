@@ -128,6 +128,7 @@ namespace SocietyBuilder.Models.World
                 {
                     float totalXContribution = 0;
                     float totalYContribution = 0;
+                    float finalMagmaMagnitude = 0;
 
                     foreach (((int x, int y) position, float intensity) hub in magmaHubs)
                     {
@@ -145,38 +146,32 @@ namespace SocietyBuilder.Models.World
 
                         if (distance > 0)
                         {
-                            // polarity interaction factor calculations
-                            float polarityFactor = hub.intensity < 0 ? -1 : 1;
-                            float localIntensity = Math.Abs(hub.intensity); // final magnitude of intensity
-
-                            foreach (var otherHub in magmaHubs)
-                            {
-                                if (hub.position == otherHub.position) continue;
-
-                                float otherPolarityFactor = otherHub.intensity < 0 ? -1 : 1;
-                                float polarityInteraction = polarityFactor * otherPolarityFactor;
-
-                                // polarity interaction influence
-                                localIntensity += polarityInteraction * otherHub.intensity / Math.Max(1f, distance);
-                            }
+                            float hubIntensity = hub.intensity;
+                            // polarity interaction factor accumulation
+                            finalMagmaMagnitude += hubIntensity;
 
                             // direction and contribution calculation
                             (float x, float y) direction =
                             (
-                                // official spiral formula
                                 dx / distance,
                                 dy / distance
-                            // alternative squared formula
-                            //((x - hub.position.x + Width) % Width - dx) / distance,
-                            //((y - hub.position.y + Height) % Height - dy) / distance
                             );
-                            float contribution = (localIntensity * scale) / (distance * mu);
+                            float contribution = (hubIntensity * scale) / (distance * mu);
                             totalXContribution += contribution * direction.x;
                             totalYContribution += contribution * direction.y;
                         }
                     }
 
-                    // final magma vector field building
+                    // polarity interaction factor implementation
+                    if (finalMagmaMagnitude >= 0)
+                    {
+                        totalXContribution *= 1; totalYContribution *= 1;
+                    }
+                    else
+                    {
+                        totalXContribution *= -1; totalYContribution *= -1;
+                    }
+                    // final magma vector field
                     float magnitude = (float)Math.Sqrt(
                         totalXContribution * totalXContribution + totalYContribution * totalYContribution
                     );
@@ -188,14 +183,14 @@ namespace SocietyBuilder.Models.World
                             magmaHubs.FirstOrDefault(p => p.position.x == x && p.position.y == y);
                         magmaField[x, y] = (hub.intensity, null);
                     }
-                    else
-                    {
-                        float maxMagnitude = 285f;
-                        float normalizedMagnitude = Math.Clamp(magnitude / maxMagnitude, 0.1f, 1f);
-                        float normalizedXMagnitude = Math.Clamp(totalXContribution / maxMagnitude, 0.1f, 1f);
-                        float normalizedYMagnitude = Math.Clamp(totalYContribution / maxMagnitude, 0.1f, 1f);
-                        magmaField[x, y] = (normalizedMagnitude, (normalizedXMagnitude, normalizedYMagnitude));
-                    }
+                    //else
+                    //{
+                    //    float maxMagnitude = 285f;
+                    //    float normalizedMagnitude = Math.Clamp(magnitude / maxMagnitude, 0.1f, 1f);
+                    //    float normalizedXMagnitude = Math.Clamp(totalXContribution / maxMagnitude, 0.1f, 1f);
+                    //    float normalizedYMagnitude = Math.Clamp(totalYContribution / maxMagnitude, 0.1f, 1f);
+                    //    magmaField[x, y] = (normalizedMagnitude, (normalizedXMagnitude, normalizedYMagnitude));
+                    //}
                 }
             }
             return magmaField;
